@@ -12,6 +12,6 @@ export default defineConfig({
   plugins: [vue({ isProduction: true })],
   dts: { vue: true },
   deps: {
-    neverBundle: ["vue", "vite", "@vitejs/plugin-vue", "@app"],
+    neverBundle: ["vue", "vite", "@vitejs/plugin-vue", "@app", "#ssr"],
   },
 });
