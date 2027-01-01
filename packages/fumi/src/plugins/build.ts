@@ -110,9 +110,10 @@ export function build(config: FumiConfig): Plugin {
           continue;
         }
         const appHead = headConfigStringify(configToHeadConfig(data));
+        // 置換値をそのまま挿入する（`$&` などの特殊パターンを無効化するため関数形式を使う）
         const html = template
-          .replace("<!--app-html-->", appHtml)
-          .replace("<!--app-head-->", appHead);
+          .replace("<!--app-html-->", () => appHtml)
+          .replace("<!--app-head-->", () => appHead);
 
         const outPath = resolve(clientOutDir, path.slice(1));
         mkdirSync(dirname(outPath), { recursive: true });

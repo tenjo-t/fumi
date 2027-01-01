@@ -7,7 +7,9 @@ export function resolveTitle(config: ResolvedFumiConfig): string | undefined {
 }
 
 export function configToHeadConfig(config: ResolvedFumiConfig): HeadConfig[] {
-  const head = config.head ?? [];
+  // config.head を破壊的に変更しないようコピーする
+  // （SSRでモジュールキャッシュされた __pageData.head に title/meta が蓄積するのを防ぐ）
+  const head = [...(config.head ?? [])];
   const title = resolveTitle(config);
 
   if (title) {

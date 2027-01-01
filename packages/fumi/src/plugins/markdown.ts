@@ -39,10 +39,12 @@ export function createProcessor(options: MarkdownOptions = {}) {
 export function markdown(options: MarkdownOptions, config: FumiConfig): Plugin {
   const processor = createProcessor(options);
   let root: string;
+  let isServe = false;
   return {
     name: "fumi:markdown",
     configResolved(config) {
       root = config.root;
+      isServe = config.command === "serve";
     },
     transform: {
       filter: { id: /\.md$/ },
@@ -65,9 +67,17 @@ export function markdown(options: MarkdownOptions, config: FumiConfig): Plugin {
           ...resolvedConfig,
         };
 
+        const hmr = isServe
+          ? `
+import { __hmrUpdatePage } from "@tenjot/fumi/client";
+if (import.meta.hot) {
+  import.meta.hot.accept((mod) => { if (mod) __hmrUpdatePage(mod); });
+}`
+          : "";
+
         return `import { createStaticVNode } from "vue";
 export default { render: () => createStaticVNode(${html}, 1) };
-export const __pageData = JSON.parse(${JSON.stringify(JSON.stringify(data))})`;
+export const __pageData = JSON.parse(${JSON.stringify(JSON.stringify(data))})${hmr}`;
       },
     },
   };

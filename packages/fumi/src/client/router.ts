@@ -1,5 +1,6 @@
 import { inject, markRaw, reactive, type Component } from "vue";
 import { PageData } from "./data";
+import { registerHmrRoute } from "./hmr";
 
 export const RouterSymbol = Symbol();
 
@@ -27,6 +28,10 @@ export function createRouter(initialRoute?: Partial<Route>): Router {
   if (typeof navigation !== "undefined") {
     navigation.addEventListener("navigate", (e: NavigateEvent) => {
       if (!e.canIntercept || e.hashChange || e.downloadRequest !== null) return;
+      // リロードはインターセプトせず実際のドキュメントリロードに任せる。
+      // （インターセプトするとキャッシュ済みモジュールの再importになり、
+      //  dev の full-reload HMR が画面へ反映されない）
+      if (e.navigationType === "reload") return;
       const url = new URL(e.destination.url);
       if (url.origin !== location.origin) return;
 
@@ -41,6 +46,10 @@ export function createRouter(initialRoute?: Partial<Route>): Router {
         },
       });
     });
+  }
+
+  if (import.meta.hot) {
+    registerHmrRoute(route);
   }
 
   return { route };

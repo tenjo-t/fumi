@@ -50,7 +50,8 @@ async function dev(server: ViteDevServer, config: FumiConfig) {
         if (!req.headers.accept?.includes("text/html")) return next();
         // `.html` 以外の拡張子を持つパス（.css/.js/.vue など）はアセット/モジュール
         // リクエストなので Vite に委ねる。拡張子なし or `.html` はページとして扱う。
-        const ext = extname(cleanUrl(url));
+        const pathname = cleanUrl(url);
+        const ext = extname(pathname);
         if (ext !== ".html" && ext !== "") return next();
 
         let html = readFileSync(resolve(fumiRoot, "index.html"), "utf-8");
@@ -63,7 +64,7 @@ async function dev(server: ViteDevServer, config: FumiConfig) {
         const { default: root } = await ssrEnv.runner.import(".fumi/App.vue");
 
         const { default: component, __pageData } = await ssrEnv.runner
-          .import(pathToPageComponentPath(url))
+          .import(pathToPageComponentPath(pathname))
           .catch(async (e) => {
             if (e.code !== "ERR_LOAD_URL") throw e;
 
@@ -74,12 +75,12 @@ async function dev(server: ViteDevServer, config: FumiConfig) {
               default: page?.default,
               __pageData: {
                 ...page?.__pageData,
-                path: rewritePath(config.rewrites, url),
+                path: rewritePath(config.rewrites, pathname),
                 isNotFound: true,
               },
             };
           });
-        const appHtml = await render(root, url, component, __pageData);
+        const appHtml = await render(root, pathname, component, __pageData);
         if (appHtml === null) return next();
 
         const pageMod = await clientEnv.moduleGraph.getModuleByUrl("/.fumi/App.vue");
@@ -87,10 +88,11 @@ async function dev(server: ViteDevServer, config: FumiConfig) {
         const headTag = configToHeadConfig(__pageData);
         const appHead = headConfigStringify([...styleTag, ...headTag]);
 
-        html = html.replace("<!--app-html-->", appHtml);
-        html = html.replace("<!--app-head-->", appHead);
+        // 置換値をそのまま挿入する（`$&` などの特殊パターンを無効化するため関数形式を使う）
+        html = html.replace("<!--app-html-->", () => appHtml);
+        html = html.replace("<!--app-head-->", () => appHead);
 
-        res.writeHead(component != null ? 200 : 404, { "Content-Type": "text/html" });
+        res.writeHead(__pageData.isNotFound ? 404 : 200, { "Content-Type": "text/html" });
         res.end(html);
       } catch (e) {
         server.ssrFixStacktrace(e as Error);
