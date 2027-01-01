@@ -28,7 +28,10 @@ describe("resolveFumiConfig", () => {
   });
 
   it("page の titleTemplate: false はテンプレートを無効化する", () => {
-    const r = resolveFumiConfig({ titleTemplate: ":title | Fumi" }, { title: "A", titleTemplate: false });
+    const r = resolveFumiConfig(
+      { titleTemplate: ":title | Fumi" },
+      { title: "A", titleTemplate: false },
+    );
     expect(r.titleTemplate).toBeUndefined();
   });
 
