@@ -17,3 +17,20 @@ function headConfigToHast(head: HeadConfig[]): hast.Element[] {
 export function headConfigStringify(head: HeadConfig[]): string {
   return toHtml(headConfigToHast(head));
 }
+
+const htmlTagRe = /<html\b([^>]*)>/i;
+const langAttrRe = /\blang\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i;
+
+/**
+ * `<html>` の lang 属性を設定する。
+ * lang が未指定ならテンプレートのまま返す。
+ */
+export function setHtmlLang(html: string, lang: string | undefined): string {
+  if (!lang) return html;
+  return html.replace(htmlTagRe, (_match, attrs: string) => {
+    const next = langAttrRe.test(attrs)
+      ? attrs.replace(langAttrRe, `lang="${lang}"`)
+      : `${attrs} lang="${lang}"`;
+    return `<html${next}>`;
+  });
+}

@@ -4,7 +4,7 @@ import { resolve, relative, dirname } from "node:path";
 import type { Plugin } from "vite";
 import { pathToPageComponentPath } from "../client/router";
 import { configToHeadConfig } from "../client/config";
-import { headConfigStringify } from "../utils";
+import { headConfigStringify, setHtmlLang } from "../utils";
 import type { FumiConfig } from "../config";
 import { collectPages, rewritePath } from "../route";
 import { pathToFileURL } from "node:url";
@@ -95,34 +95,47 @@ export function build(config: FumiConfig): Plugin {
       const { default: root } = await import(pathToFileURL(resolve(ssrOutDir, "app.js")).href);
 
       console.log("\nRendering pages...");
+      // ページ単位でエラーを隔離し、どのページで失敗したかをまとめて報告する。
+      // 1ページの失敗で全ビルドが生スタックで止まらないようにする。
+      const failed: string[] = [];
       for (const p of pages) {
         const path = rewrite(p);
         const mdPath = path.replace(/\.html$/, ".md");
 
-        const { default: component, __pageData: data } = await import(
-          /* @vite-ignore */ pathToFileURL(
-            resolve(ssrOutDir, pathToPageComponentPath(path).slice(1)),
-          ).href
-        );
-        const appHtml = await render(root, path, component, data);
-        if (appHtml === null) {
-          console.log(`  skip ${mdPath}`);
-          continue;
+        try {
+          const { default: component, __pageData: data } = await import(
+            /* @vite-ignore */ pathToFileURL(
+              resolve(ssrOutDir, pathToPageComponentPath(path).slice(1)),
+            ).href
+          );
+          const appHtml = await render(root, path, component, data);
+          if (appHtml === null) {
+            console.log(`  skip ${mdPath}`);
+            continue;
+          }
+          const appHead = headConfigStringify(configToHeadConfig(data));
+          // 置換値をそのまま挿入する（`$&` などの特殊パターンを無効化するため関数形式を使う）
+          let html = template
+            .replace("<!--app-html-->", () => appHtml)
+            .replace("<!--app-head-->", () => appHead);
+          html = setHtmlLang(html, data.lang);
+
+          const outPath = resolve(clientOutDir, path.slice(1));
+          mkdirSync(dirname(outPath), { recursive: true });
+          writeFileSync(outPath, html);
+
+          console.log(`  ${mdPath} → ${relative(cwd, outPath)}`);
+        } catch (e) {
+          failed.push(mdPath);
+          console.error(`  error ${mdPath}:`, e instanceof Error ? e.message : e);
         }
-        const appHead = headConfigStringify(configToHeadConfig(data));
-        // 置換値をそのまま挿入する（`$&` などの特殊パターンを無効化するため関数形式を使う）
-        const html = template
-          .replace("<!--app-html-->", () => appHtml)
-          .replace("<!--app-head-->", () => appHead);
-
-        const outPath = resolve(clientOutDir, path.slice(1));
-        mkdirSync(dirname(outPath), { recursive: true });
-        writeFileSync(outPath, html);
-
-        console.log(`  ${mdPath} → ${relative(cwd, outPath)}`);
       }
 
       rmSync(ssrOutDir, { recursive: true });
+
+      if (failed.length) {
+        throw new Error(`Failed to render ${failed.length} page(s):\n  ${failed.join("\n  ")}`);
+      }
     },
   };
 }

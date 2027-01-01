@@ -10,7 +10,7 @@ import {
 import { pathToPageComponentPath } from "../client/router";
 import type { HeadConfig, FumiConfig } from "../config";
 import { configToHeadConfig } from "../client/config";
-import { headConfigStringify } from "../utils";
+import { headConfigStringify, setHtmlLang } from "../utils";
 import { cleanUrl, rewritePath, rewritesDevServer } from "../route";
 
 const isCss = createFilter(
@@ -91,6 +91,7 @@ async function dev(server: ViteDevServer, config: FumiConfig) {
         // 置換値をそのまま挿入する（`$&` などの特殊パターンを無効化するため関数形式を使う）
         html = html.replace("<!--app-html-->", () => appHtml);
         html = html.replace("<!--app-head-->", () => appHead);
+        html = setHtmlLang(html, __pageData.lang);
 
         res.writeHead(__pageData.isNotFound ? 404 : 200, { "Content-Type": "text/html" });
         res.end(html);
