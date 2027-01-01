@@ -27,6 +27,7 @@
   "scripts": {
     "dev": "tsdown -w",
     "build": "tsdown",
+    "typecheck": "vue-tsc",
     "test": "vitest run",
     "test:watch": "vitest"
   },
