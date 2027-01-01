@@ -26,7 +26,9 @@
   },
   "scripts": {
     "dev": "tsdown -w",
-    "build": "tsdown"
+    "build": "tsdown",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@types/node": "^25.4.0",
@@ -52,6 +54,7 @@
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "unplugin-vue": "^7.1.1",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.2.5"
   }
 }
