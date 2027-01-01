@@ -10,7 +10,6 @@
   "dependencies": {
     "@tailwindcss/vite": "catalog:",
     "@tenjot/fumi": "workspace:*",
-    "@tenjot/fumi-plugin-editor": "workspace:*",
     "@tenjot/remark-shiki-highlight": "workspace:*",
     "tailwindcss": "catalog:",
     "vite": "catalog:",

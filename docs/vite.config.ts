@@ -1,5 +1,4 @@
 import { defineConfig } from "@tenjot/fumi";
-import editor from "@tenjot/fumi-plugin-editor";
 import tailwindcss from "@tailwindcss/vite";
 import remarkShikiHighlight from "@tenjot/remark-shiki-highlight";
 
@@ -11,7 +10,7 @@ export default defineConfig({
     return path.replace(/\/\d+\.(.*\.html$)/, "/$1");
   },
   vite: {
-    plugins: [editor(), tailwindcss()],
+    plugins: [tailwindcss()],
     ssr: {
       external: ["@tenjot/fumi"],
     },
