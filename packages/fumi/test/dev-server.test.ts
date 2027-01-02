@@ -36,7 +36,9 @@ const fetchPage = async (path: string) =>
   (await fetch(origin + path, { headers: { accept: "text/html" } })).text();
 
 it("404.md のないサイトでも、ページが読み込むFumiのモジュールをすべて配信できる", async () => {
-  const entry = /src="([^"]*html-proxy[^"]*)"/.exec(await fetchPage("/"))![1];
+  const entry = /src="([^"]*html-proxy[^"]*)"/
+    .exec(await fetchPage("/"))![1]
+    .replaceAll("&amp;", "&");
 
   const statuses = new Map<string, number>();
   async function load(path: string) {

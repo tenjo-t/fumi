@@ -1,9 +1,14 @@
 {
   "name": "@tenjot/fumi",
-  "version": "0.1.2-alpha.6",
+  "version": "0.2.0",
   "description": "A static site generator for Vue + remark",
   "license": "MIT",
   "author": "tenjo-t",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tenjo-t/fumi.git",
+    "directory": "packages/fumi"
+  },
   "files": [
     "dist"
   ],
@@ -29,7 +34,8 @@
     "build": "tsdown",
     "typecheck": "vue-tsc",
     "test": "tsdown && vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prepublishOnly": "pnpm typecheck && pnpm test"
   },
   "dependencies": {
     "@types/node": "^25.4.0",
@@ -43,9 +49,7 @@
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.1",
     "tinyglobby": "^0.2.15",
-    "unified": "catalog:",
-    "vite": "catalog:",
-    "vue": "catalog:"
+    "unified": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.0",
@@ -59,7 +63,13 @@
     "typescript": "catalog:",
     "unist-util-visit": "^5.1.0",
     "unplugin-vue": "^7.1.1",
+    "vite": "catalog:",
     "vitest": "^5.1.2",
+    "vue": "catalog:",
     "vue-tsc": "^3.2.5"
+  },
+  "peerDependencies": {
+    "vite": "catalog:",
+    "vue": "catalog:"
   }
 }
