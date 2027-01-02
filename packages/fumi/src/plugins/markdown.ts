@@ -1,3 +1,4 @@
+import { relative } from "node:path";
 import type { Plugin } from "vite";
 import { type PluggableList, type Plugin as UnifiedPlugin, unified } from "unified";
 import type { Root } from "hast";
@@ -9,7 +10,8 @@ import rehypeStringify from "rehype-stringify";
 import matter from "gray-matter";
 import type { PageData } from "../client/data";
 import { type FumiConfig, resolveFumiConfig } from "../config";
-import { fileToUrl, rewritePath } from "../route";
+import { collectPages, fileToUrl, rewritePath } from "../route";
+import { imagePlaceholder, isPublicFile, type MarkdownLinks, rehypeLinks } from "./links";
 
 export interface MarkdownOptions {
   /** remark-parse の後に適用する remark プラグイン */
@@ -36,29 +38,62 @@ export function createProcessor(options: MarkdownOptions = {}) {
   return rehype.use(rehypeStringify, { allowDangerousHtml: true });
 }
 
-export function markdown(options: MarkdownOptions, config: FumiConfig): Plugin {
-  const processor = createProcessor(options);
+export function markdown(options: MarkdownOptions, fumiConfig: FumiConfig): Plugin {
+  let processor: ReturnType<typeof createProcessor>;
   let root: string;
+  let publicDir: string;
   let isServe = false;
+  let pages = new Set<string>();
+  let deadLinks: string[] = [];
   return {
     name: "fumi:markdown",
     configResolved(config) {
       root = config.root;
+      publicDir = config.publicDir;
       isServe = config.command === "serve";
+      processor = createProcessor(options).use(rehypeLinks, {
+        root,
+        base: config.base,
+        publicDir,
+        rewrites: fumiConfig.rewrites,
+      });
+    },
+    async buildStart() {
+      if (isServe) return;
+      deadLinks = [];
+      pages = new Set((await collectPages(root)).map((p) => rewritePath(fumiConfig.rewrites, p)));
+    },
+    buildEnd(error) {
+      if (error || fumiConfig.ignoreDeadLinks || !deadLinks.length) return;
+      this.error(`Found ${deadLinks.length} dead link(s):\n  ${deadLinks.sort().join("\n  ")}`);
     },
     transform: {
       filter: { id: /\.md$/ },
       async handler(code, id) {
         const { content, data: frontmatter } = matter(code);
-        const file = await processor.process(content);
-        const html = JSON.stringify(`<div class="fumi-markdown-content">${file.toString()}</div>`);
+        const file = await processor.process({ value: content, path: id });
+        const links = file.data.links as MarkdownLinks;
+        if (!isServe) {
+          for (const { href, page } of links.pages) {
+            if (pages.has(page) || isPublicFile(publicDir, page)) continue;
+            deadLinks.push(`${relative(root, id)}: ${href}`);
+          }
+        }
+
+        const imports = links.images
+          .map((src, i) => `import _image_${i} from ${JSON.stringify(src)};\n`)
+          .join("");
+        const html = links.images.reduce(
+          (code, _, i) => code.replaceAll(imagePlaceholder(i), `" + _image_${i} + "`),
+          JSON.stringify(`<div class="fumi-markdown-content">${file.toString()}</div>`),
+        );
 
         const pageConfig: FumiConfig = { ...frontmatter };
         if (pageConfig.title == null && file.data.title != null) {
           pageConfig.title = file.data.title as string;
         }
-        const resolvedConfig = resolveFumiConfig(config, pageConfig);
-        const path = rewritePath(config.rewrites, fileToUrl(id, root));
+        const resolvedConfig = resolveFumiConfig(fumiConfig, pageConfig);
+        const path = rewritePath(fumiConfig.rewrites, fileToUrl(id, root));
 
         const data: PageData = {
           path,
@@ -76,7 +111,7 @@ if (import.meta.hot) {
 }`
           : "";
 
-        return `import { createStaticVNode } from "vue";
+        return `${imports}import { createStaticVNode } from "vue";
 export default { render: () => createStaticVNode(${html}, 1) };
 export const __pageData = JSON.parse(${JSON.stringify(JSON.stringify(data))})${hmr}`;
       },

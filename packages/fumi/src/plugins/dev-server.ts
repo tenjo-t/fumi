@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { extname, resolve } from "node:path";
+import { resolve } from "node:path";
 import {
   type Plugin,
   type ViteDevServer,
@@ -12,6 +12,7 @@ import type { HeadConfig, FumiConfig } from "../config";
 import { configToHeadConfig } from "../client/config";
 import { headConfigStringify, setHtmlLang } from "../utils";
 import { cleanUrl, rewritePath, rewritesDevServer } from "../route";
+import { isPagePath, stripBase, withBase } from "../url";
 
 const isCss = createFilter(
   [/\.css(?:$|\?)/],
@@ -50,9 +51,8 @@ async function dev(server: ViteDevServer, config: FumiConfig) {
         if (!req.headers.accept?.includes("text/html")) return next();
         // `.html` 以外の拡張子を持つパス（.css/.js/.vue など）はアセット/モジュール
         // リクエストなので Vite に委ねる。拡張子なし or `.html` はページとして扱う。
-        const pathname = cleanUrl(url);
-        const ext = extname(pathname);
-        if (ext !== ".html" && ext !== "") return next();
+        const pathname = stripBase(server.config.base, decodeURI(cleanUrl(url)));
+        if (pathname === undefined || !isPagePath(pathname)) return next();
 
         let html = readFileSync(resolve(fumiRoot, "index.html"), "utf-8");
         // index.html の実際の配信パスを htmlPath として渡すことで、
@@ -80,7 +80,12 @@ async function dev(server: ViteDevServer, config: FumiConfig) {
               },
             };
           });
-        const appHtml = await render(root, pathname, component, __pageData);
+        const appHtml = await render(
+          root,
+          withBase(server.config.base, encodeURI(pathname)),
+          component,
+          __pageData,
+        );
         if (appHtml === null) return next();
 
         const pageMod = await clientEnv.moduleGraph.getModuleByUrl("/.fumi/App.vue");

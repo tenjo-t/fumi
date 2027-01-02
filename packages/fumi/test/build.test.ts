@@ -1,25 +1,26 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 
 const packageRoot = fileURLToPath(new URL("..", import.meta.url));
 const fixture = (name: string) => resolve(packageRoot, "test/fixtures", name);
 
-function buildSite(name: string) {
+function buildSite(name: string, env: Record<string, string> = {}) {
   return spawnSync(
     process.execPath,
     [resolve(packageRoot, "node_modules/vite/bin/vite.js"), "build", "--app"],
     {
       cwd: fixture(name),
       encoding: "utf-8",
-      env: { ...process.env, NODE_ENV: "production" },
+      env: { ...process.env, NODE_ENV: "production", ...env },
     },
   );
 }
 
-const readPage = (path: string) => readFileSync(resolve(fixture("site"), "dist", path), "utf-8");
+const readPage = (path: string, site = "site") =>
+  readFileSync(resolve(fixture(site), "dist", path), "utf-8");
 
 describe("本番ビルド", () => {
   beforeAll(() => {
@@ -59,4 +60,79 @@ it("コンポーネントの setup が失敗したら、ページ名を示して
   const result = buildSite("broken-site");
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain("error /index.md: setup failed");
+}, 60_000);
+
+describe("base を設定したビルド", () => {
+  const read = (path: string) => readPage(path, "sub-path");
+  const hrefOf = (html: string, text: string) =>
+    new RegExp(`<a href="([^"]*)">${text}</a>`).exec(html)?.[1];
+  const srcOf = (html: string, alt: string) =>
+    new RegExp(`<img src="([^"]*)" alt="${alt}">`).exec(html)?.[1];
+
+  beforeAll(() => {
+    const result = buildSite("sub-path");
+    expect(result.status, result.stderr).toBe(0);
+  }, 60_000);
+
+  it.each([
+    ["relative", "/sub/guide/first.html#sec"],
+    ["absolute", "/sub/guide/first.html?q=1"],
+    ["reference", "/sub/guide/first.html"],
+    ["directory", "./guide/"],
+    ["html", "/sub/guide/first.html"],
+    ["japanese", `/sub/${encodeURI("日本語")}.html`],
+    ["file", "/sub/file.txt"],
+    ["external", "https://example.com/a.md"],
+    ["hash", "#home"],
+  ])("%s リンクを公開先のURLにする", (text, href) => {
+    expect(hrefOf(read("index.html"), text)).toBe(href);
+  });
+
+  it("rewrites で移動したページからのリンクも解決する", () => {
+    expect(hrefOf(read("guide/first.html"), "home")).toBe("/sub/index.html");
+  });
+
+  it("相対画像を出力し、SSRとクライアントで同じURLを使う", async () => {
+    const src = srcOf(read("guide/first.html"), "pic")!;
+    expect(src).toMatch(/^\/sub\/assets\/pic-.+\.svg$/);
+    expect(existsSync(resolve(fixture("sub-path"), "dist", src.slice("/sub/".length)))).toBe(true);
+    const clientPage = pathToFileURL(resolve(fixture("sub-path"), "dist/__app/guide/first.js"));
+    const { default: component } = await import(/* @vite-ignore */ clientPage.href);
+    expect(component.render().children).toContain(`<img src="${src}" alt="pic">`);
+    expect(srcOf(read("index.html"), "relative image")).toBe(src);
+  });
+
+  it("public の画像に base を付ける", () => {
+    expect(srcOf(read("index.html"), "public image")).toBe("/sub/public.svg");
+  });
+
+  it("Vueコンポーネントの画像も、出力したファイルを指す", () => {
+    const src = /class="logo" src="\/sub\/([^"]*)"/.exec(read("index.html"))![1];
+    expect(existsSync(resolve(fixture("sub-path"), "dist", src))).toBe(true);
+  });
+
+  it("route.path はブラウザの pathname と同じく base を含む", () => {
+    expect(read("guide/first.html")).toContain('<p class="path">/sub/guide/first.html</p>');
+  });
+});
+
+describe("リンク切れ", () => {
+  it("すべてのリンク切れを、ファイル名とともに報告してビルドを失敗させる", () => {
+    const result = buildSite("dead-links");
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("index.md: ./nope.md");
+    expect(result.stderr).toContain("other.md: /missing/page.html#a");
+    expect(result.stderr).not.toContain("./other.md");
+  }, 60_000);
+
+  it("ignoreDeadLinks を指定するとビルドを続ける", () => {
+    const result = buildSite("dead-links", { IGNORE_DEAD_LINKS: "true" });
+    expect(result.status, result.stderr).toBe(0);
+  }, 60_000);
+});
+
+it("パス以外の base はビルドを失敗させる", () => {
+  const result = buildSite("sub-path", { FUMI_TEST_BASE: "./" });
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain('"/" で始まるパス');
 }, 60_000);

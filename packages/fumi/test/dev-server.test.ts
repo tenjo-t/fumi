@@ -1,6 +1,6 @@
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createServer, type ViteDevServer } from "vite";
 
 const fixtures = fileURLToPath(new URL("fixtures", import.meta.url));
@@ -69,3 +69,54 @@ it("watch に一致するMarkdownを編集すると、SSRとクライアント�
   await vi.waitFor(async () => expect(await clientData()).toContain("Edited Section"), 5_000);
   await vi.waitFor(async () => expect(await fetchPage("/")).toContain("Edited Section"), 5_000);
 }, 15_000);
+
+describe("base を設定した dev サーバー", () => {
+  let subServer: ViteDevServer;
+  let subOrigin: string;
+  const get = (path: string, accept = "text/html") =>
+    fetch(subOrigin + path, { headers: { accept } });
+
+  beforeAll(async () => {
+    const root = `${fixtures}/sub-path`;
+    subServer = await createServer({
+      root,
+      configFile: `${root}/vite.config.ts`,
+      logLevel: "silent",
+      optimizeDeps: { noDiscovery: true },
+      server: { host: "127.0.0.1", port: 0 },
+    });
+    await subServer.listen();
+    subOrigin = new URL(subServer.resolvedUrls!.local[0]).origin;
+  }, 60_000);
+
+  afterAll(() => subServer?.close());
+
+  it.each([
+    ["/sub/", "<h1>Home</h1>"],
+    ["/sub/guide/first.html", "<h1>First</h1>"],
+    [`/sub/${encodeURI("日本語")}.html`, "<h1>日本語</h1>"],
+  ])("%s でページを返す", async (path, heading) => {
+    const res = await get(path);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain(heading);
+  });
+
+  it("存在しないページは 404 を返す", async () => {
+    expect((await get("/sub/nope.html")).status).toBe(404);
+  });
+
+  it("rewrites したページのモジュールを返す", async () => {
+    const res = await get("/sub/__app/guide/first.js", "*/*");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("javascript");
+  });
+
+  it("Markdownの画像を表示できる", async () => {
+    const html = await (await get("/sub/")).text();
+    const images = [...html.matchAll(/<img src="([^"]*)"/g)].map(([, src]) => src);
+    expect(images).toHaveLength(2);
+    for (const src of images) {
+      expect((await get(src, "image/*")).headers.get("content-type")).toBe("image/svg+xml");
+    }
+  });
+});

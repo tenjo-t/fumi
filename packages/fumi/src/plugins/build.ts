@@ -7,12 +7,14 @@ import { configToHeadConfig } from "../client/config";
 import { headConfigStringify, setHtmlLang } from "../utils";
 import type { FumiConfig } from "../config";
 import { collectPages, rewritePath } from "../route";
+import { withBase } from "../url";
 import { pathToFileURL } from "node:url";
 
 export function build(config: FumiConfig): Plugin {
   const rewrite = rewritePath.bind(null, config.rewrites);
   let cwd: string;
   let outDir: string;
+  let base: string;
   let pages: string[];
 
   return {
@@ -69,7 +71,8 @@ export function build(config: FumiConfig): Plugin {
                   return "[name].js";
                 },
                 chunkFileNames: "assets/[name]-[hash].js",
-                assetFileNames: "assets/[name]-[hash][ext]",
+                // クライアントの出力と同じ名前にしないと、SSRしたHTMLの画像URLが一致しない
+                assetFileNames: "assets/[name]-[hash].[ext]",
               },
             },
           },
@@ -79,6 +82,10 @@ export function build(config: FumiConfig): Plugin {
 
     configResolved(config) {
       outDir = config.build.outDir;
+      base = config.base;
+      if (!base.startsWith("/")) {
+        throw new Error(`base には "/" で始まるパスを指定してください: ${JSON.stringify(base)}`);
+      }
     },
 
     async closeBundle() {
@@ -108,7 +115,7 @@ export function build(config: FumiConfig): Plugin {
               resolve(ssrOutDir, pathToPageComponentPath(path).slice(1)),
             ).href
           );
-          const appHtml = await render(root, path, component, data);
+          const appHtml = await render(root, withBase(base, encodeURI(path)), component, data);
           if (appHtml === null) {
             console.log(`  skip ${mdPath}`);
             continue;

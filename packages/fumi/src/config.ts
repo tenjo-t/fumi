@@ -28,6 +28,8 @@ export interface FumiConfig {
   lang?: string;
   /** ディレクトリとURLのカスタム対応を定義。 */
   rewrites?: (path: string) => string | undefined;
+  /** `true`にすると、Markdown内にリンク切れがあってもビルドを続ける。 */
+  ignoreDeadLinks?: boolean;
 }
 
 export interface ResolvedFumiConfig extends FumiConfig {

@@ -1,6 +1,7 @@
 import { inject, markRaw, reactive, type Component } from "vue";
 import { PageData } from "./data";
 import { registerHmrRoute } from "./hmr";
+import { isPagePath, stripBase, withBase } from "../url";
 
 export const RouterSymbol = Symbol();
 
@@ -34,8 +35,11 @@ export function createRouter(initialRoute?: Partial<Route>): Router {
       if (e.navigationType === "reload") return;
       const url = new URL(e.destination.url);
       if (url.origin !== location.origin) return;
+      // `base`の外や画像などのファイルは、ブラウザの通常の遷移に任せる
+      const path = stripBase(import.meta.env.BASE_URL, url.pathname);
+      if (path === undefined || !isPagePath(path)) return;
 
-      if (import.meta.env.DEV && url.pathname.startsWith("/__fumi/editor")) return;
+      if (import.meta.env.DEV && path.startsWith("/__fumi/editor")) return;
 
       e.intercept({
         async handler() {
@@ -65,16 +69,18 @@ export function pathToPageComponentPath(pathname: string) {
 export async function loadPage(
   pathname: string,
 ): Promise<{ default?: Component; __pageData: PageData }> {
+  const base = import.meta.env.BASE_URL;
+  const path = stripBase(base, pathname) ?? pathname;
   try {
-    return await import(/* @vite-ignore */ pathToPageComponentPath(pathname));
+    return await import(/* @vite-ignore */ withBase(base, pathToPageComponentPath(path)));
   } catch (e) {
     if (!(e instanceof TypeError)) throw e;
     // 文字列リテラルで書くと、404.md のないサイトでViteが静的に解決しようとして失敗する
-    const notFoundPath = pathToPageComponentPath("/404");
+    const notFoundPath = withBase(base, pathToPageComponentPath("/404"));
     const page = await import(/* @vite-ignore */ notFoundPath).catch(() => undefined);
     return {
       default: page?.default,
-      __pageData: { ...page?.__pageData, url: pathname, isNotFound: true },
+      __pageData: { ...page?.__pageData, path, isNotFound: true },
     };
   }
 }

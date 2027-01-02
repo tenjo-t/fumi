@@ -2,6 +2,7 @@ import { resolve, normalize, extname } from "node:path";
 import { glob } from "tinyglobby";
 import type { ViteDevServer } from "vite";
 import type { FumiConfig } from "./config";
+import { stripBase } from "./url";
 
 const postfixRE = /[?#].*$/;
 const SRC_EXCLUDE = new Set([".fumi", ".git", "node_modules"]);
@@ -56,7 +57,8 @@ export async function rewritesDevServer(server: ViteDevServer, rewritesFn: FumiC
       return next();
     }
 
-    let page = cleanUrl(decodeURI(req.url));
+    let page = stripBase(config.base, cleanUrl(decodeURI(req.url)));
+    if (page === undefined) return next();
     if (page.startsWith("/__app/")) {
       page = page.slice(6, -3);
     } else {

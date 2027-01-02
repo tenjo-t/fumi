@@ -18,7 +18,7 @@ export function dataLoader(markdownOptions: MarkdownOptions, config: FumiConfig)
   async function loadMarkdown(root: string, file: string) {
     const src = await readFile(file, "utf-8");
     const { content, data: frontmatter } = matter(src);
-    const vfile = await processor.process(content);
+    const vfile = await processor.process({ value: content, path: file });
 
     const pageConfig: FumiConfig = { ...frontmatter };
     if (pageConfig.title == null && vfile.data.title != null) {
