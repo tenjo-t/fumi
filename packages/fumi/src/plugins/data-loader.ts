@@ -4,6 +4,7 @@ import { type Plugin, loadConfigFromFile, normalizePath } from "vite";
 import { glob } from "tinyglobby";
 import pm from "picomatch";
 import matter from "gray-matter";
+import type { PageData } from "../client/data";
 import type { DataLoader } from "../content-loader";
 import { type FumiConfig, resolveFumiConfig } from "../config";
 import { createProcessor, MarkdownOptions } from "./markdown";
@@ -32,6 +33,7 @@ export function dataLoader(markdownOptions: MarkdownOptions, config: FumiConfig)
       isNotFound: false,
       ...resolvedConfig,
       frontmatter,
+      data: vfile.data.page as PageData["data"],
     };
   }
 

@@ -12,6 +12,8 @@ export interface PageData extends ResolvedFumiConfig {
   isNotFound: boolean;
   /** Markdown frontmatter */
   frontmatter?: Record<string, unknown>;
+  /** remark/rehypeプラグインが`file.data.page`に書いた値。JSONにできる値のみ。 */
+  data?: Record<string, unknown>;
 }
 
 /** Fumi metadata */

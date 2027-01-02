@@ -64,6 +64,7 @@ export function markdown(options: MarkdownOptions, config: FumiConfig): Plugin {
           path,
           isNotFound: path === "/404.html",
           frontmatter,
+          data: file.data.page as PageData["data"],
           ...resolvedConfig,
         };
 

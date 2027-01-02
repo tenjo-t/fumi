@@ -42,6 +42,17 @@ describe("本番ビルド", () => {
   it("head の $ を置換パターンとして展開しない", () => {
     expect(readPage("dollar.html")).toContain('content="head $&#x26; $&#x27; $$ end"');
   });
+
+  it("プラグインが file.data.page に書いた値を page.data で読める", () => {
+    const html = readPage("toc.html");
+    expect(html).toContain('<h2 id="first-section">First Section</h2>');
+    expect(html).toContain('<a href="#first-section">First Section</a>');
+    expect(html).toContain('<a href="#次の節">次の節</a>');
+  });
+
+  it("プラグインが file.data.page に書いた値を loadMarkdown の結果からも読める", () => {
+    expect(readPage("index.html")).toContain("<footer>First Section, 次の節</footer>");
+  });
 });
 
 it("コンポーネントの setup が失敗したら、ページ名を示してビルドを失敗させる", () => {
