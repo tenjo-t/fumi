@@ -1,3 +1,3 @@
 # Home
 
-[ok](./other.md) [dead](./nope.md)
+[ok](./other.md) [dead](./nope.md) [draft](./draft.md)

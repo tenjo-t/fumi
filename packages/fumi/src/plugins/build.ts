@@ -6,7 +6,7 @@ import { pathToPageComponentPath } from "../client/router";
 import { configToHeadConfig } from "../client/config";
 import { headConfigStringify, setHtmlLang } from "../utils";
 import type { FumiConfig } from "../config";
-import { collectPages, rewritePath } from "../route";
+import { collectPublishedPages, rewritePath } from "../route";
 import { withBase } from "../url";
 import { pathToFileURL } from "node:url";
 
@@ -23,7 +23,7 @@ export function build(config: FumiConfig): Plugin {
 
     async config(vite) {
       cwd = vite.root ?? process.cwd();
-      pages = await collectPages(cwd);
+      pages = await collectPublishedPages(cwd);
     },
 
     configEnvironment(name, config) {

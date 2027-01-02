@@ -8,7 +8,7 @@ import type { PageData } from "../client/data";
 import type { DataLoader } from "../content-loader";
 import { type FumiConfig, resolveFumiConfig } from "../config";
 import { createProcessor, MarkdownOptions } from "./markdown";
-import { fileToUrl, rewritePath } from "../route";
+import { fileToUrl, isDraft, rewritePath } from "../route";
 
 export function dataLoader(markdownOptions: MarkdownOptions, config: FumiConfig): Plugin {
   const depToLoaderModuleIdsMap = new Map<string, Set<string>>();
@@ -77,7 +77,7 @@ export function dataLoader(markdownOptions: MarkdownOptions, config: FumiConfig)
 
         let data;
         if (loader.watch) {
-          const watchFiles = (
+          let watchFiles = (
             await glob(loader.watch, {
               cwd: root,
               absolute: true,
@@ -85,6 +85,10 @@ export function dataLoader(markdownOptions: MarkdownOptions, config: FumiConfig)
               ignore: ["**/node_modules/**", "**/.fumi/**"],
             })
           ).sort();
+          if (isBuild) {
+            const drafts = await Promise.all(watchFiles.map(isDraft));
+            watchFiles = watchFiles.filter((_, i) => !drafts[i]);
+          }
           data = await loader.load(watchFiles, (file) => loadMarkdown(root, file));
         } else {
           data = await loader.load();

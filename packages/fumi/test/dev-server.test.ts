@@ -59,6 +59,12 @@ it("データローダーの watch をサイトのルート基準で解決する
   expect(await fetchPage("/")).toContain("First Section, 次の節</footer>");
 });
 
+it("draft: true のページも dev では表示し、データローダーに渡す", async () => {
+  const res = await fetch(`${origin}/draft.html`, { headers: { accept: "text/html" } });
+  expect(res.status).toBe(200);
+  expect(await res.text()).toContain("<footer>Draft Section</footer>");
+});
+
 it("watch に一致するMarkdownを編集すると、SSRとクライアントの両方のデータを更新する", async () => {
   const clientData = async () => (await fetch(`${origin}/.fumi/toc.data.ts`)).text();
   expect(await fetchPage("/")).not.toContain("Edited Section");

@@ -10,7 +10,7 @@ import rehypeStringify from "rehype-stringify";
 import matter from "gray-matter";
 import type { PageData } from "../client/data";
 import { type FumiConfig, resolveFumiConfig } from "../config";
-import { collectPages, fileToUrl, rewritePath } from "../route";
+import { collectPublishedPages, fileToUrl, rewritePath } from "../route";
 import { imagePlaceholder, isPublicFile, type MarkdownLinks, rehypeLinks } from "./links";
 
 export interface MarkdownOptions {
@@ -61,7 +61,9 @@ export function markdown(options: MarkdownOptions, fumiConfig: FumiConfig): Plug
     async buildStart() {
       if (isServe) return;
       deadLinks = [];
-      pages = new Set((await collectPages(root)).map((p) => rewritePath(fumiConfig.rewrites, p)));
+      pages = new Set(
+        (await collectPublishedPages(root)).map((p) => rewritePath(fumiConfig.rewrites, p)),
+      );
     },
     buildEnd(error) {
       if (error || fumiConfig.ignoreDeadLinks || !deadLinks.length) return;

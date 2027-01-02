@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { resolve, normalize, extname } from "node:path";
+import matter from "gray-matter";
 import { glob } from "tinyglobby";
 import type { ViteDevServer } from "vite";
 import type { FumiConfig } from "./config";
@@ -28,6 +30,20 @@ export async function collectPages(root: string) {
     ignore: [...SRC_EXCLUDE],
   });
   return md.map((p) => fileToUrl(p));
+}
+
+/** frontmatterに`draft: true`があるMarkdownか */
+export async function isDraft(file: string) {
+  return file.endsWith(".md") && matter(await readFile(file, "utf-8")).data.draft === true;
+}
+
+/** 本番で公開するページ。下書きを除く。 */
+export async function collectPublishedPages(root: string) {
+  const pages = await collectPages(root);
+  const drafts = await Promise.all(
+    pages.map((p) => isDraft(resolve(root, p.slice(1).replace(/\.html$/, ".md")))),
+  );
+  return pages.filter((_, i) => !drafts[i]);
 }
 
 async function rewritesMap(root: string, rewritesFn: FumiConfig["rewrites"]) {

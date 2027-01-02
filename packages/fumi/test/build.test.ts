@@ -54,6 +54,17 @@ describe("本番ビルド", () => {
   it("プラグインが file.data.page に書いた値を loadMarkdown の結果からも読める", () => {
     expect(readPage("index.html")).toContain("<footer>First Section, 次の節</footer>");
   });
+
+  it("draft: true のページを出力しない", () => {
+    const exists = (path: string) => existsSync(resolve(fixture("site"), "dist", path));
+    expect(exists("draft.html")).toBe(false);
+    expect(exists("__app/draft.js")).toBe(false);
+    expect(exists("english.html")).toBe(true);
+  });
+
+  it("draft: true のページをデータローダーに渡さない", () => {
+    expect(readPage("index.html")).not.toContain("Draft Section");
+  });
 });
 
 it("コンポーネントの setup が失敗したら、ページ名を示してビルドを失敗させる", () => {
@@ -111,8 +122,12 @@ describe("base を設定したビルド", () => {
     expect(existsSync(resolve(fixture("sub-path"), "dist", src))).toBe(true);
   });
 
-  it("route.path はブラウザの pathname と同じく base を含む", () => {
-    expect(read("guide/first.html")).toContain('<p class="path">/sub/guide/first.html</p>');
+  it.each([
+    ["guide/first.html", "/sub/guide/first.html"],
+    ["index.html", "/sub/"],
+    ["guide/index.html", "/sub/guide/"],
+  ])("%s の route.path を %s にする", (file, path) => {
+    expect(read(file)).toContain(`<p class="path">${path}</p>`);
   });
 });
 
@@ -122,6 +137,7 @@ describe("リンク切れ", () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("index.md: ./nope.md");
     expect(result.stderr).toContain("other.md: /missing/page.html#a");
+    expect(result.stderr).toContain("index.md: ./draft.md");
     expect(result.stderr).not.toContain("./other.md");
   }, 60_000);
 
