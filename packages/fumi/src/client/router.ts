@@ -69,7 +69,9 @@ export async function loadPage(
     return await import(/* @vite-ignore */ pathToPageComponentPath(pathname));
   } catch (e) {
     if (!(e instanceof TypeError)) throw e;
-    const page = await import(/* @vite-ignore */ "/__app/404.js" as string).catch(() => undefined);
+    // 文字列リテラルで書くと、404.md のないサイトでViteが静的に解決しようとして失敗する
+    const notFoundPath = pathToPageComponentPath("/404");
+    const page = await import(/* @vite-ignore */ notFoundPath).catch(() => undefined);
     return {
       default: page?.default,
       __pageData: { ...page?.__pageData, url: pathname, isNotFound: true },

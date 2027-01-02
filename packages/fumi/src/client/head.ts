@@ -55,7 +55,9 @@ export function useHead(route: Route) {
         metaDescElm.setAttribute("content", config.description);
       }
     } else if (config.description) {
-      createHeadElement(["meta", { name: "description", content: config.description }]);
+      document.head.appendChild(
+        createHeadElement(["meta", { name: "description", content: config.description }]),
+      );
     }
 
     updateHead(config.head ?? []);
