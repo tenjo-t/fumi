@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pathToPageComponentPath } from "../src/client/router";
+import { createRouter, pathToPageComponentPath } from "../src/client/router";
 
 describe("pathToPageComponentPath", () => {
   it("ルートを /__app/index.js にする", () => {
@@ -20,5 +20,17 @@ describe("pathToPageComponentPath", () => {
 
   it("拡張子なしパスをそのまま .js にする", () => {
     expect(pathToPageComponentPath("/guide/a")).toBe("/__app/guide/a.js");
+  });
+});
+
+describe("route.path", () => {
+  it.each([
+    ["/", "/"],
+    ["/index.html", "/"],
+    ["/guide/index.html", "/guide/"],
+    ["/guide/a.html", "/guide/a.html"],
+    ["/guide/my-index.html", "/guide/my-index.html"],
+  ])("%s を %s にする", (path, expected) => {
+    expect(createRouter({ path }).route.path).toBe(expected);
   });
 });

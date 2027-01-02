@@ -6,7 +6,7 @@ import { isPagePath, stripBase, withBase } from "../url";
 export const RouterSymbol = Symbol();
 
 export interface Route {
-  /** 現在のページのパス (`new URL(location.href).pathname`と同じ) */
+  /** 現在のページのpathname。末尾の`index.html`は省く (`/guide/index.html`は`/guide/`となる) */
   path: string;
   /** 現在のページのコンポーネント */
   component: Component | null;
@@ -19,9 +19,12 @@ export interface Router {
   route: Route;
 }
 
+// 同じページでもURLに`index.html`が付く場合と付かない場合があり、SSRと値がずれるため揃える
+const toRoutePath = (pathname: string) => pathname.replace(/\/index\.html$/, "/");
+
 export function createRouter(initialRoute?: Partial<Route>): Router {
   const route = reactive<Route>({
-    path: initialRoute?.path ?? "/",
+    path: toRoutePath(initialRoute?.path ?? "/"),
     component: initialRoute?.component ? markRaw(initialRoute.component) : null,
     data: initialRoute?.data ?? { path: "/", isNotFound: true },
   });
@@ -45,7 +48,7 @@ export function createRouter(initialRoute?: Partial<Route>): Router {
         async handler() {
           const page = await loadPage(url.pathname);
           route.component = page.default ? markRaw(page.default) : null;
-          route.path = url.pathname;
+          route.path = toRoutePath(url.pathname);
           route.data = page.__pageData;
         },
       });
