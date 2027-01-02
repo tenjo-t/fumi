@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
 import { type Plugin, loadConfigFromFile, normalizePath } from "vite";
 import { glob } from "tinyglobby";
 import pm from "picomatch";
@@ -79,6 +79,7 @@ export function dataLoader(markdownOptions: MarkdownOptions, config: FumiConfig)
         if (loader.watch) {
           const watchFiles = (
             await glob(loader.watch, {
+              cwd: root,
               absolute: true,
               expandDirectories: true,
               ignore: ["**/node_modules/**", "**/.fumi/**"],
@@ -99,10 +100,9 @@ export function dataLoader(markdownOptions: MarkdownOptions, config: FumiConfig)
       },
     },
     hotUpdate({ file, modules: existingMods }) {
-      if (this.environment.name !== "client") return;
-
       const modules = [];
       const normalizedFile = normalizePath(file);
+      const relativeFile = normalizePath(relative(this.environment.config.root, file));
 
       if (depToLoaderModuleIdsMap.has(normalizedFile)) {
         for (const id of depToLoaderModuleIdsMap.get(normalizedFile) ?? []) {
@@ -113,7 +113,11 @@ export function dataLoader(markdownOptions: MarkdownOptions, config: FumiConfig)
       }
 
       for (const [id, loader] of idToLoaderModulesMap.entries()) {
-        if (loader.watch?.length && pm(loader.watch)(normalizedFile)) {
+        if (
+          loader.watch?.some((pattern) =>
+            pm(pattern)(isAbsolute(pattern) ? normalizedFile : relativeFile),
+          )
+        ) {
           const mod = this.environment.moduleGraph.getModuleById(id);
           if (mod) modules.push(mod);
         }
