@@ -11,6 +11,7 @@ import matter from "gray-matter";
 import type { PageData } from "../client/data";
 import { type FumiConfig, resolveFumiConfig } from "../config";
 import { collectPublishedPages, fileToUrl, rewritePath } from "../route";
+import { compileComponents, readComponents, rehypeComponents } from "./components";
 import { imagePlaceholder, isPublicFile, type MarkdownLinks, rehypeLinks } from "./links";
 
 export interface MarkdownOptions {
@@ -51,12 +52,14 @@ export function markdown(options: MarkdownOptions, fumiConfig: FumiConfig): Plug
       root = config.root;
       publicDir = config.publicDir;
       isServe = config.command === "serve";
-      processor = createProcessor(options).use(rehypeLinks, {
-        root,
-        base: config.base,
-        publicDir,
-        rewrites: fumiConfig.rewrites,
-      });
+      processor = createProcessor(options)
+        .use(rehypeLinks, {
+          root,
+          base: config.base,
+          publicDir,
+          rewrites: fumiConfig.rewrites,
+        })
+        .use(rehypeComponents);
     },
     async buildStart() {
       if (isServe) return;
@@ -71,9 +74,15 @@ export function markdown(options: MarkdownOptions, fumiConfig: FumiConfig): Plug
     },
     transform: {
       filter: { id: /\.md$/ },
-      async handler(code, id) {
-        const { content, data: frontmatter } = matter(code);
-        const file = await processor.process({ value: content, path: id });
+      async handler(source, id) {
+        const { content, data: frontmatter } = matter(source);
+        const components = readComponents(frontmatter);
+        const names = Object.keys(components);
+        const file = await processor.process({
+          value: content,
+          path: id,
+          data: { components: names },
+        });
         const links = file.data.links as MarkdownLinks;
         if (!isServe) {
           for (const { href, page } of links.pages) {
@@ -82,12 +91,21 @@ export function markdown(options: MarkdownOptions, fumiConfig: FumiConfig): Plug
           }
         }
 
-        const imports = links.images
-          .map((src, i) => `import _image_${i} from ${JSON.stringify(src)};\n`)
-          .join("");
-        const html = links.images.reduce(
+        const html = `<div class="fumi-markdown-content">${file.toString()}</div>`;
+        const render = names.length
+          ? `${compileComponents(html, id, names)}
+const components = { ${names.map((name, i) => `${name}: _component_${i}`).join(", ")} };
+export default { components, render };`
+          : `import { createStaticVNode } from "vue";
+export default { render: () => createStaticVNode(${JSON.stringify(html)}, 1) };`;
+
+        const imports = [
+          ...Object.values(components).map((path, i) => [`_component_${i}`, path]),
+          ...links.images.map((path, i) => [`_image_${i}`, path]),
+        ].map(([name, path]) => `import ${name} from ${JSON.stringify(path)};\n`);
+        const code = links.images.reduce(
           (code, _, i) => code.replaceAll(imagePlaceholder(i), `" + _image_${i} + "`),
-          JSON.stringify(`<div class="fumi-markdown-content">${file.toString()}</div>`),
+          render,
         );
 
         const pageConfig: FumiConfig = { ...frontmatter };
@@ -113,8 +131,7 @@ if (import.meta.hot) {
 }`
           : "";
 
-        return `${imports}import { createStaticVNode } from "vue";
-export default { render: () => createStaticVNode(${html}, 1) };
+        return `${imports.join("")}${code}
 export const __pageData = JSON.parse(${JSON.stringify(JSON.stringify(data))})${hmr}`;
       },
     },

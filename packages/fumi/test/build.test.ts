@@ -152,3 +152,59 @@ it("パス以外の base はビルドを失敗させる", () => {
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain('"/" で始まるパス');
 }, 60_000);
+
+describe("Markdown内のコンポーネント", () => {
+  const read = (path: string) => readPage(path, "components");
+  const counter = (text: string) => `<button class="counter">${text}</button>`;
+
+  beforeAll(() => {
+    const result = buildSite("components");
+    expect(result.status, result.stderr).toBe(0);
+  }, 60_000);
+
+  it("文字列とJSONの props を渡す", () => {
+    const html = read("guide/index.html");
+    expect(html).toContain(counter("block:3::true"));
+    expect(html).toContain(`<p>Inline ${counter("inline:0:2:false")} text.</p>`);
+    expect(html).toContain(`<li>item ${counter("list:0::false")}</li>`);
+  });
+
+  it("コンポーネントだけの段落を <p> で包まない", () => {
+    expect(read("guide/index.html")).not.toContain(`<p>${counter("multi:5::false")}`);
+    expect(read("guide/index.html")).toContain(counter("multi:5::false"));
+  });
+
+  it("スロット内のMarkdownを変換する", () => {
+    expect(read("guide/index.html")).toMatch(
+      /<aside class="tip">.*<p><strong>bold<\/strong> and <a href="\/index.html">home<\/a><\/p>.*<\/aside>/s,
+    );
+  });
+
+  it("{{ }} とコード内のタグをそのまま表示する", () => {
+    const html = read("guide/index.html");
+    expect(html).toContain("<h1>Price {{ 1 + 1 }}</h1>");
+    expect(html).toContain("<code>&lt;Counter /&gt;</code>");
+    expect(html).toContain("@click=&quot;x&quot; /&gt; {{ y }}");
+  });
+
+  it("画像と独自要素を出力する", () => {
+    const html = read("guide/index.html");
+    const src = /<img src="\/([^"]*)" alt="pic">/.exec(html)![1];
+    expect(existsSync(resolve(fixture("components"), "dist", src))).toBe(true);
+    expect(html).toContain("<my-element>custom</my-element>");
+  });
+
+  it("ページだけで使うコンポーネントのCSSを、どのページからも読み込む", () => {
+    for (const page of ["index.html", "guide/index.html"]) {
+      const hrefs = [...read(page).matchAll(/<link rel="stylesheet"[^>]*href="\/([^"]*)"/g)];
+      expect(hrefs.map(([, href]) => read(href)).join()).toContain(".counter{");
+    }
+  });
+
+  it("宣言していないコンポーネントがあると、ビルドを失敗させる", () => {
+    const result = buildSite("undeclared");
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("index.md");
+    expect(result.stderr).toContain("<Nope>");
+  }, 60_000);
+});

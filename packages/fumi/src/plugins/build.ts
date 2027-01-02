@@ -24,6 +24,8 @@ export function build(config: FumiConfig): Plugin {
     async config(vite) {
       cwd = vite.root ?? process.cwd();
       pages = await collectPublishedPages(cwd);
+      // ページは実行時に組み立てたURLでimportするため、ページごとに分けたCSSは読み込まれない
+      return { build: { cssCodeSplit: vite.build?.cssCodeSplit ?? false } };
     },
 
     configEnvironment(name, config) {
